@@ -1,17 +1,20 @@
 import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import AuthCard from "../components/auth/AuthCard";
 import Alert from "../components/ui/Alert";
 import Input from "../components/ui/Input";
 import PasswordInput from "../components/ui/PasswordInput";
 import Button from "../components/ui/Button";
+import { useAuth } from "../hooks/useAuth";
 import { validateLogin } from "../utils/validators";
 
 export default function Login() {
+  const { login } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const [form, setForm] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState({});
-  const [statusMessage, setStatusMessage] = useState("");
+  const [serverError, setServerError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [showForgotNote, setShowForgotNote] = useState(false);
 
@@ -23,20 +26,23 @@ export default function Login() {
     }
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    setStatusMessage("");
+    setServerError("");
     const nextErrors = validateLogin(form);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
     setSubmitting(true);
-    setTimeout(() => {
+    try {
+      await login({ email: form.email.trim(), password: form.password });
+      const destination = location.state?.from?.pathname || "/dashboard";
+      navigate(destination, { replace: true });
+    } catch (error) {
+      setServerError(error.message);
+    } finally {
       setSubmitting(false);
-      setStatusMessage(
-        "Login form validated. Backend authentication will be connected in Sprint 3.",
-      );
-    }, 300);
+    }
   }
 
   return (
@@ -54,11 +60,9 @@ export default function Login() {
     >
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         {location.state?.registered && (
-          <Alert type="success">
-            Registration form validated. You can proceed to log in.
-          </Alert>
+          <Alert type="success">Account created. You can log in now.</Alert>
         )}
-        {statusMessage && <Alert type="success">{statusMessage}</Alert>}
+        <Alert>{serverError}</Alert>
         <Input
           id="email"
           name="email"
