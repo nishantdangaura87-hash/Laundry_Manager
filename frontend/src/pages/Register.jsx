@@ -14,6 +14,7 @@ export default function Register() {
   const [form, setForm] = useState({
     name: "",
     email: "",
+    role: "staff",
     password: "",
     confirmPassword: "",
     acceptTerms: false,
@@ -43,6 +44,7 @@ export default function Register() {
       await register({
         name: form.name.trim(),
         email: form.email.trim(),
+        role: form.role,
         password: form.password,
       });
       navigate("/login", { state: { registered: true } });
@@ -89,6 +91,21 @@ export default function Register() {
           onChange={handleChange}
           error={errors.email}
         />
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="role" className="text-sm font-medium text-slate-700">
+            Role
+          </label>
+          <select
+            id="role"
+            name="role"
+            value={form.role}
+            onChange={handleChange}
+            className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
+          >
+            <option value="staff">Shop Staff</option>
+            <option value="owner">Shop Owner</option>
+          </select>
+        </div>
         <div>
           <PasswordInput
             id="password"
