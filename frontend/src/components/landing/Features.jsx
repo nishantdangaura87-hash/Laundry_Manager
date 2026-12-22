@@ -26,16 +26,16 @@ const features = [
 
 export default function Features() {
   return (
-    <section id="features" className="scroll-mt-16 py-16 sm:py-20">
+    <section id="features" className="scroll-mt-16 bg-[#f6f8fc] py-16 sm:py-20">
       <Container>
-        <h2 className="text-center text-3xl font-bold text-slate-900 sm:text-4xl">
+        <h2 className="text-center text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
           Everything your laundry shop needs
         </h2>
         <p className="mx-auto mt-3 max-w-2xl text-center text-slate-600">
           One operational portal for intake, pricing, washing status, and
           counter collection.
         </p>
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {features.map((feature, index) => (
             <FeatureCard
               key={feature.title}
