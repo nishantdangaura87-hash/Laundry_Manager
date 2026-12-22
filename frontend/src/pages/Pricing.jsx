@@ -112,29 +112,27 @@ export default function Pricing() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-5 py-4 shadow-2xs">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-            Clothing Prices
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-lg font-bold text-slate-900">Clothing Prices</h1>
+          <p className="text-xs text-slate-500">
             Standard item pricing used across counter orders
           </p>
         </div>
         <span
-          className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
+          className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold capitalize ${
             isOwner
-              ? "bg-brand-100 text-brand-700"
-              : "bg-slate-200 text-slate-700"
+              ? "bg-brand-50 text-brand-700"
+              : "bg-slate-100 text-slate-700"
           }`}
         >
-          Role: {user?.role} {isOwner ? "(Full CRUD Access)" : "(View Only)"}
+          {user?.role} {isOwner ? "(Full Access)" : "(View Only)"}
         </span>
       </div>
 
       {!isOwner && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-800">
           Role-Based Access Control (RBAC): Only the <strong>Shop Owner</strong>{" "}
           can add, edit, or delete clothing prices. Staff members have read-only
           access.
@@ -147,7 +145,7 @@ export default function Pricing() {
       {isOwner && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+          className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xs"
         >
           <h2 className="text-base font-semibold text-slate-900">
             {editingId ? "Edit Clothing Price" : "Add Clothing Type"}
@@ -175,11 +173,11 @@ export default function Pricing() {
           </div>
           <div className="mt-4 flex justify-end gap-3">
             {editingId && (
-              <Button type="button" variant="outline" onClick={resetForm}>
+              <Button type="button" variant="outline" onClick={resetForm} className="min-h-10">
                 Cancel
               </Button>
             )}
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" disabled={submitting} className="min-h-10">
               {submitting
                 ? "Saving..."
                 : editingId
@@ -190,19 +188,23 @@ export default function Pricing() {
         </form>
       )}
 
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-xs">
-        <div className="border-b border-slate-200 px-5 py-4">
+      <div className="rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
+        <div className="p-5 pb-3">
           <h2 className="text-base font-semibold text-slate-900">
             Price List ({types.length})
           </h2>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto px-5 pb-5">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+            <thead className="rounded-lg bg-slate-50 text-xs font-semibold text-slate-500">
               <tr>
-                <th className="px-5 py-3">Clothing Type</th>
-                <th className="px-5 py-3 text-right">Price (Rs.)</th>
-                {isOwner && <th className="px-5 py-3 text-right">Actions</th>}
+                <th className="rounded-l-lg px-4 py-3">Clothing Type</th>
+                <th className={`px-4 py-3 text-right ${!isOwner ? "rounded-r-lg" : ""}`}>
+                  Price (Rs.)
+                </th>
+                {isOwner && (
+                  <th className="rounded-r-lg px-4 py-3 text-right">Actions</th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -210,7 +212,7 @@ export default function Pricing() {
                 <tr>
                   <td
                     colSpan={isOwner ? 3 : 2}
-                    className="px-5 py-8 text-center text-slate-500"
+                    className="px-4 py-8 text-center text-slate-500"
                   >
                     Loading clothing prices...
                   </td>
@@ -219,26 +221,26 @@ export default function Pricing() {
               {!loading &&
                 types.map((ct) => (
                   <tr key={ct.type_id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3.5 font-medium text-slate-900">
+                    <td className="px-4 py-3.5 font-medium text-slate-900">
                       {ct.type_name}
                     </td>
-                    <td className="px-5 py-3.5 text-right font-semibold text-slate-900">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold text-slate-900">
                       Rs. {ct.price_per_item}
                     </td>
                     {isOwner && (
-                      <td className="px-5 py-3.5 text-right">
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right">
                         <div className="inline-flex items-center gap-3">
                           <button
                             type="button"
                             onClick={() => startEdit(ct)}
-                            className="text-sm font-semibold text-brand-700 hover:underline"
+                            className="text-sm font-semibold text-brand-600 hover:underline"
                           >
                             Edit
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDelete(ct.type_id)}
-                            className="text-sm font-semibold text-red-600 hover:underline"
+                            className="text-sm font-semibold text-rose-600 hover:underline"
                           >
                             Delete
                           </button>
