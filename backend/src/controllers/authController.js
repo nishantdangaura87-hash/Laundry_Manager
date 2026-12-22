@@ -8,10 +8,12 @@ import {
   clearCookieOptions,
 } from "../utils/token.js";
 import { createUser, findByEmail, findById } from "../models/userModel.js";
+import { removeUpload } from "../utils/files.js";
 
 export async function register(req, res) {
   const error = validateRegister(req.body);
   if (error) {
+    if (req.file) await removeUpload(`avatars/${req.file.filename}`);
     throw new AppError(error, 400);
   }
 
@@ -23,15 +25,37 @@ export async function register(req, res) {
       ? req.body.shift.trim()
       : "Morning";
 
-  const existing = await findByEmail(email);
-  if (existing) {
-    throw new AppError("Email already registered", 409);
+  // Profile picture is mandatory for staff users, optional for owner (admin)
+  if (role !== "owner" && !req.file) {
+    throw new AppError(
+      "Profile picture is required for staff registration",
+      400,
+    );
   }
 
-  const passwordHash = await bcrypt.hash(req.body.password, 10);
-  const user = await createUser(name, email, passwordHash, role, shift);
+  const avatarPath = req.file ? `avatars/${req.file.filename}` : null;
 
-  res.status(201).json({ message: "Registered successfully", user });
+  try {
+    const existing = await findByEmail(email);
+    if (existing) {
+      throw new AppError("Email already registered", 409);
+    }
+
+    const passwordHash = await bcrypt.hash(req.body.password, 10);
+    const user = await createUser(
+      name,
+      email,
+      passwordHash,
+      role,
+      shift,
+      avatarPath,
+    );
+
+    res.status(201).json({ message: "Registered successfully", user });
+  } catch (err) {
+    if (avatarPath) await removeUpload(avatarPath);
+    throw err;
+  }
 }
 
 export async function login(req, res) {
@@ -60,6 +84,9 @@ export async function login(req, res) {
       email: user.email,
       role: user.role,
       shift: user.shift,
+      avatar_path: user.avatar_path,
+      document_path: user.document_path,
+      created_at: user.created_at,
     },
   });
 }
