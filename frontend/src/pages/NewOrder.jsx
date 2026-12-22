@@ -65,6 +65,10 @@ export default function NewOrder() {
     }, 0);
   }, [items, priceMap]);
 
+  const totalPieces = useMemo(() => {
+    return items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0), 0);
+  }, [items]);
+
   function handleItemChange(index, field, value) {
     setItems((prev) =>
       prev.map((row, idx) => (idx === index ? { ...row, [field]: value } : row)),
@@ -137,20 +141,28 @@ export default function NewOrder() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-          Create New Order
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Enter customer details and clothing items for counter intake
-        </p>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-5 py-4 shadow-2xs">
+        <div>
+          <h1 className="text-lg font-bold text-slate-900">Create New Order</h1>
+          <p className="text-xs text-slate-500">
+            Enter customer details and clothing items for counter intake
+          </p>
+        </div>
+        <div className="flex items-center gap-3 text-xs">
+          <span className="rounded-full bg-brand-50 px-3 py-1 font-semibold text-brand-700">
+            {totalPieces} piece{totalPieces === 1 ? "" : "s"}
+          </span>
+          <span className="rounded-full bg-emerald-50 px-3 py-1 font-bold text-emerald-700">
+            Total: Rs. {totalPrice}
+          </span>
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-5">
         <Alert>{error}</Alert>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xs">
           <h2 className="text-base font-semibold text-slate-900">
             Customer Details
           </h2>
@@ -200,7 +212,7 @@ export default function NewOrder() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xs">
           <div className="flex items-center justify-between gap-4">
             <h2 className="text-base font-semibold text-slate-900">
               Clothing Items
@@ -209,7 +221,7 @@ export default function NewOrder() {
               type="button"
               variant="outline"
               onClick={addItemRow}
-              className="min-h-9 px-3 text-sm"
+              className="min-h-9 px-3.5 text-xs"
             >
               + Add Item
             </Button>
@@ -217,15 +229,15 @@ export default function NewOrder() {
 
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+              <thead className="rounded-lg bg-slate-50 text-xs font-semibold text-slate-500">
                 <tr>
-                  <th className="px-3 py-2.5">Clothing Type</th>
-                  <th className="w-24 px-3 py-2.5">Quantity</th>
-                  <th className="px-3 py-2.5">Colour</th>
-                  <th className="px-3 py-2.5">Notes</th>
-                  <th className="px-3 py-2.5 text-right">Price (Rs.)</th>
-                  <th className="px-3 py-2.5 text-right">Subtotal</th>
-                  <th className="w-16 px-3 py-2.5 text-center">Action</th>
+                  <th className="rounded-l-lg px-3 py-3">Clothing Type</th>
+                  <th className="w-24 px-3 py-3">Quantity</th>
+                  <th className="px-3 py-3">Colour</th>
+                  <th className="px-3 py-3">Notes</th>
+                  <th className="px-3 py-3 text-right">Price (Rs.)</th>
+                  <th className="px-3 py-3 text-right">Subtotal</th>
+                  <th className="w-20 rounded-r-lg px-3 py-3 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -240,7 +252,7 @@ export default function NewOrder() {
                           onChange={(e) =>
                             handleItemChange(idx, "type_id", e.target.value)
                           }
-                          className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm outline-none focus:border-brand-600"
+                          className="min-h-10 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-sm outline-none focus:border-brand-500 focus:bg-white"
                         >
                           {clothingTypes.map((ct) => (
                             <option key={ct.type_id} value={ct.type_id}>
@@ -257,7 +269,7 @@ export default function NewOrder() {
                           onChange={(e) =>
                             handleItemChange(idx, "quantity", e.target.value)
                           }
-                          className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm outline-none focus:border-brand-600"
+                          className="min-h-10 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-sm outline-none focus:border-brand-500 focus:bg-white"
                         />
                       </td>
                       <td className="px-3 py-2.5">
@@ -268,7 +280,7 @@ export default function NewOrder() {
                           onChange={(e) =>
                             handleItemChange(idx, "colour", e.target.value)
                           }
-                          className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm outline-none focus:border-brand-600"
+                          className="min-h-10 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-sm outline-none focus:border-brand-500 focus:bg-white"
                         />
                       </td>
                       <td className="px-3 py-2.5">
@@ -279,7 +291,7 @@ export default function NewOrder() {
                           onChange={(e) =>
                             handleItemChange(idx, "notes", e.target.value)
                           }
-                          className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm outline-none focus:border-brand-600"
+                          className="min-h-10 w-full rounded-lg border border-slate-200 bg-[#f8fafc] px-2.5 text-sm outline-none focus:border-brand-500 focus:bg-white"
                         />
                       </td>
                       <td className="px-3 py-2.5 text-right text-slate-600">
@@ -293,7 +305,7 @@ export default function NewOrder() {
                           type="button"
                           onClick={() => removeItemRow(idx)}
                           disabled={items.length <= 1}
-                          className="rounded px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40"
+                          className="rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-40"
                         >
                           Remove
                         </button>
@@ -305,7 +317,7 @@ export default function NewOrder() {
             </table>
           </div>
 
-          <div className="mt-6 flex flex-col items-start justify-between gap-4 border-t border-slate-200 pt-5 sm:flex-row sm:items-center">
+          <div className="mt-6 flex flex-col items-start justify-between gap-4 border-t border-slate-100 pt-5 sm:flex-row sm:items-center">
             <p className="text-sm text-slate-600">
               Total Price:{" "}
               <span className="text-2xl font-bold text-slate-900">
@@ -317,14 +329,14 @@ export default function NewOrder() {
                 type="button"
                 variant="outline"
                 onClick={() => navigate("/orders")}
-                className="flex-1 sm:flex-none"
+                className="min-h-10 flex-1 sm:flex-none"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={submitting}
-                className="flex-1 sm:flex-none"
+                className="min-h-10 flex-1 sm:flex-none"
               >
                 {submitting ? "Creating..." : "Create Order"}
               </Button>
