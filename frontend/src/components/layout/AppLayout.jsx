@@ -1,21 +1,24 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import BrandLogo from "../../assets/BrandLogo";
+import Avatar from "../ui/Avatar";
 import { useAuth } from "../../hooks/useAuth";
 
-const navItems = [
-  { to: "/dashboard", label: "Dashboard" },
-  { to: "/orders/new", label: "New Order" },
-  { to: "/orders", label: "Orders", end: true },
-  { to: "/collection", label: "Collection" },
-  { to: "/customers", label: "Customers" },
-  { to: "/pricing", label: "Clothing Prices" },
-];
-
 export default function AppLayout() {
-  const { user, logout } = useAuth();
+  const { user, logout, isOwner } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const navItems = [
+    { to: "/dashboard", label: "Dashboard" },
+    { to: "/orders/new", label: "New Order" },
+    { to: "/orders", label: "Orders", end: true },
+    { to: "/collection", label: "Collection" },
+    { to: "/customers", label: "Customers" },
+    { to: "/pricing", label: "Clothing Prices" },
+    { to: "/profile", label: "Profile & Uploads" },
+    ...(isOwner ? [{ to: "/admin/users", label: "Manage Users" }] : []),
+  ];
 
   const todayFormatted = new Date().toLocaleDateString("en-GB", {
     day: "2-digit",
@@ -69,15 +72,17 @@ export default function AppLayout() {
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-          {user?.role === "owner" ? "Shop Owner" : "Staff In-Charge"}
-        </p>
-        <p className="mt-0.5 truncate text-sm font-semibold text-slate-900">
-          {user?.name}
-        </p>
-        <p className="text-xs text-slate-500">
-          Shift: {user?.shift || "Morning"} / Active
-        </p>
+        <div className="flex items-center gap-2.5">
+          <Avatar user={user} size="sm" />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-slate-900">
+              {user?.name}
+            </p>
+            <p className="text-xs capitalize text-slate-500">
+              {user?.role} &bull; {user?.shift || "Morning"}
+            </p>
+          </div>
+        </div>
         <button
           type="button"
           onClick={handleLogout}
@@ -128,16 +133,11 @@ export default function AppLayout() {
             <span className="hidden rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 md:inline-block">
               Today: {todayFormatted}
             </span>
-            <div>
-              <p className="text-sm font-semibold text-slate-900">{user?.name}</p>
-              <p className="text-xs capitalize text-slate-500">
-                {user?.role} (Active)
-              </p>
-            </div>
+            <Avatar user={user} size="sm" />
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>
