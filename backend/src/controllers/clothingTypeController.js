@@ -1,3 +1,4 @@
+import pool from "../config/db.js";
 import { AppError } from "../utils/AppError.js";
 import { validateClothingType } from "../utils/validator.js";
 import {
@@ -63,11 +64,24 @@ export async function editClothingType(req, res) {
 
 export async function removeClothingType(req, res) {
   const id = parsePositiveId(req.params.id);
-  const clothingType = await deleteClothingType(id);
-  if (!clothingType) {
+  const existing = await findClothingTypeById(id);
+  if (!existing) {
     throw new AppError("Clothing type not found", 404);
   }
 
+  const usageRes = await pool.query(
+    `SELECT COUNT(*)::INT AS count FROM order_items WHERE type_id = $1`,
+    [id],
+  );
+  const usageCount = usageRes.rows[0]?.count ?? 0;
+  if (usageCount > 0) {
+    throw new AppError(
+      `Cannot delete "${existing.type_name}" because it is used in ${usageCount} existing order item${usageCount === 1 ? "" : "s"}.`,
+      409,
+    );
+  }
+
+  const clothingType = await deleteClothingType(id);
   res.json({
     message: "Clothing type deleted successfully",
     clothingType,

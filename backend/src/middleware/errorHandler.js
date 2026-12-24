@@ -21,5 +21,6 @@ export function errorHandler(err, req, res, next) {
 
   res.status(status).json({
     message: status < 500 ? err.message : "Something went wrong on the server",
+    ...(status < 500 && err.conflict ? { conflict: err.conflict } : {}),
   });
 }

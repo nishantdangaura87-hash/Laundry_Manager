@@ -67,6 +67,7 @@ export async function createOrder(req, res) {
     customer_name,
     phone,
     address,
+    customer_conflict_action,
     order_date,
     collection_date,
     rack_location,
@@ -76,6 +77,7 @@ export async function createOrder(req, res) {
   const order = await createOrderWithItems({
     customer_id: customer_id ? Number(customer_id) : null,
     customerPayload: customer ?? { full_name: customer_name, phone, address },
+    customer_conflict_action,
     created_by: req.userId,
     order_date: order_date ?? todayDateString(),
     collection_date,

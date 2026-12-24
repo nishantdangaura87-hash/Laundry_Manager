@@ -17,8 +17,44 @@ export function isValidDateString(value) {
   );
 }
 
+export const KATHMANDU_TIMEZONE = "Asia/Kathmandu";
+const MOBILE_CHARS_REGEX = /^(?:\+\s*977)?[\d\s-]+$/;
+const NEPAL_MOBILE_REGEX = /^9[678]\d{8}$/;
+
+export function normalizePhoneKey(raw) {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length === 13 && digits.startsWith("977")) {
+    return digits.slice(3);
+  }
+  return digits;
+}
+
+export function normalizeNepalMobile(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || !MOBILE_CHARS_REGEX.test(trimmed)) {
+    return null;
+  }
+  let stripped = trimmed.replace(/[\s-]+/g, "");
+  if (stripped.startsWith("+977")) {
+    stripped = stripped.slice(4);
+  }
+  if (!NEPAL_MOBILE_REGEX.test(stripped)) {
+    return null;
+  }
+  return stripped;
+}
+
 export function todayDateString() {
-  return new Date().toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: KATHMANDU_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 }
 
 export function validateRegister(body) {
@@ -61,13 +97,20 @@ export function validateLogin(body) {
   return null;
 }
 
-export function validateCustomer(body) {
+export function validateCustomer(body, { skipPhoneFormatCheck = false } = {}) {
   const { full_name, phone, address } = body ?? {};
-  if (typeof full_name !== "string" || full_name.trim().length < 2) {
-    return "Customer full name is required (at least 2 characters)";
+  const trimmedName = typeof full_name === "string" ? full_name.trim() : "";
+  if (!trimmedName) {
+    return "Customer name is required";
   }
-  if (typeof phone !== "string" || phone.trim().length < 7) {
-    return "Valid phone number is required (at least 7 characters)";
+  if (trimmedName.length < 2) {
+    return "Customer name must be at least 2 characters";
+  }
+  if (typeof phone !== "string" || !phone.trim()) {
+    return "Phone number is required";
+  }
+  if (!skipPhoneFormatCheck && !normalizeNepalMobile(phone)) {
+    return "Enter a valid 10-digit Nepali mobile number starting with 96, 97, or 98 (spaces, hyphens, and +977 allowed)";
   }
   if (address !== undefined && typeof address !== "string") {
     return "Address must be a string";
@@ -91,9 +134,9 @@ export function validateClothingType(body, isPartial = false) {
       price_per_item === null ||
       price_per_item === "" ||
       !Number.isFinite(price) ||
-      price < 0
+      price <= 0
     ) {
-      return "Price per item must be a valid non-negative number";
+      return "Price per item must be a positive number greater than 0";
     }
   }
 
