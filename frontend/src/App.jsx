@@ -1,21 +1,26 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route } from "react-router-dom";
-import Home from "./pages/Home";
-import Login from "./pages/Login";
-import Register from "./pages/Register";
-import Terms from "./pages/Terms";
-import Dashboard from "./pages/Dashboard";
-import NewOrder from "./pages/NewOrder";
-import Orders from "./pages/Orders";
-import Collection from "./pages/Collection";
-import Customers from "./pages/Customers";
-import Pricing from "./pages/Pricing";
-import NotFound from "./pages/NotFound";
 import Layout from "./components/layout/Layout";
 import AppLayout from "./components/layout/AppLayout";
 import ProtectedRoute from "./routes/ProtectedRoutes";
 import GuestRoute from "./routes/GuestRoute";
+import RoleRoute from "./routes/RoleRoute";
 import { api } from "./api/client";
+
+const Home = lazy(() => import("./pages/Home"));
+const Login = lazy(() => import("./pages/Login"));
+const Register = lazy(() => import("./pages/Register"));
+const Terms = lazy(() => import("./pages/Terms"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const NewOrder = lazy(() => import("./pages/NewOrder"));
+const Orders = lazy(() => import("./pages/Orders"));
+const Collection = lazy(() => import("./pages/Collection"));
+const Customers = lazy(() => import("./pages/Customers"));
+const Pricing = lazy(() => import("./pages/Pricing"));
+const Profile = lazy(() => import("./pages/Profile"));
+const AdminUsers = lazy(() => import("./pages/AdminUsers"));
+const Forbidden = lazy(() => import("./pages/Forbidden"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 export default function App() {
   useEffect(() => {
@@ -23,27 +28,40 @@ export default function App() {
   }, []);
 
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route path="/" element={<Home />} />
-        <Route path="/terms" element={<Terms />} />
-        <Route element={<GuestRoute />}>
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
+    <Suspense
+      fallback={
+        <p className="p-10 text-center text-sm text-slate-600">
+          Loading page...
+        </p>
+      }
+    >
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/forbidden" element={<Forbidden />} />
+          <Route element={<GuestRoute />}>
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+          </Route>
+          <Route path="*" element={<NotFound />} />
         </Route>
-        <Route path="*" element={<NotFound />} />
-      </Route>
 
-      <Route element={<ProtectedRoute />}>
-        <Route element={<AppLayout />}>
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/orders/new" element={<NewOrder />} />
-          <Route path="/orders" element={<Orders />} />
-          <Route path="/collection" element={<Collection />} />
-          <Route path="/customers" element={<Customers />} />
-          <Route path="/pricing" element={<Pricing />} />
+        <Route element={<ProtectedRoute />}>
+          <Route element={<AppLayout />}>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/orders/new" element={<NewOrder />} />
+            <Route path="/orders" element={<Orders />} />
+            <Route path="/collection" element={<Collection />} />
+            <Route path="/customers" element={<Customers />} />
+            <Route path="/pricing" element={<Pricing />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route element={<RoleRoute allowedRoles={["owner"]} />}>
+              <Route path="/admin/users" element={<AdminUsers />} />
+            </Route>
+          </Route>
         </Route>
-      </Route>
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }
