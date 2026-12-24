@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { getOrderById } from "../../api/orders";
-import StatusBadge from "../ui/StatusBadge";
+import StatusBadge, { OverdueFlag } from "../ui/StatusBadge";
 import Alert from "../ui/Alert";
+import { formatCalendarDate, getDaysOverdue } from "../../utils/dates";
 
 export default function OrderDetailModal({ orderId, onClose }) {
   const [order, setOrder] = useState(null);
@@ -28,13 +29,15 @@ export default function OrderDetailModal({ orderId, onClose }) {
 
   if (!orderId) return null;
 
+  const daysOverdue = order ? getDaysOverdue(order) : 0;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between border-b border-slate-200 pb-4">
@@ -61,22 +64,39 @@ export default function OrderDetailModal({ orderId, onClose }) {
 
           {order && (
             <div className="space-y-5">
-              <div className="grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
+              <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
                 <div>
                   <p className="text-xs text-slate-500">Customer</p>
                   <p className="font-semibold text-slate-900">
                     {order.customer_name}
                   </p>
                   <p className="text-sm text-slate-600">{order.customer_phone}</p>
+                  {order.customer_address && (
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {order.customer_address}
+                    </p>
+                  )}
                 </div>
-                <div className="sm:text-right">
-                  <StatusBadge status={order.status} />
-                  <p className="mt-2 text-xs text-slate-500">
-                    Order Date: {String(order.order_date).slice(0, 10)}
+                <div className="space-y-1 sm:text-right">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+                    <StatusBadge status={order.status} />
+                    <OverdueFlag daysOverdue={daysOverdue} />
+                  </div>
+                  <p className="pt-1 text-xs text-slate-600">
+                    Order Date: {formatCalendarDate(order.order_date)}
                   </p>
-                  <p className="text-xs text-slate-500">
-                    Collection Date: {String(order.collection_date).slice(0, 10)}
+                  <p className="text-xs text-slate-600">
+                    Expected Collection Date:{" "}
+                    {formatCalendarDate(order.collection_date)}
                   </p>
+                  {order.status === "Collected" && (
+                    <p className="text-xs font-medium text-emerald-700">
+                      Actual Collection Date:{" "}
+                      {order.actual_collection_date
+                        ? formatCalendarDate(order.actual_collection_date)
+                        : "Not recorded"}
+                    </p>
+                  )}
                   {order.rack_location && (
                     <p className="text-xs text-slate-500">
                       Rack: {order.rack_location}
@@ -97,6 +117,7 @@ export default function OrderDetailModal({ orderId, onClose }) {
                         <th className="px-3 py-2">Qty</th>
                         <th className="px-3 py-2">Colour</th>
                         <th className="px-3 py-2">Notes</th>
+                        <th className="px-3 py-2 text-right">Price (Rs.)</th>
                         <th className="px-3 py-2 text-right">Subtotal</th>
                       </tr>
                     </thead>
@@ -114,6 +135,9 @@ export default function OrderDetailModal({ orderId, onClose }) {
                           </td>
                           <td className="px-3 py-2 text-slate-600">
                             {item.notes || "—"}
+                          </td>
+                          <td className="px-3 py-2 text-right text-slate-600">
+                            {item.unit_price}
                           </td>
                           <td className="px-3 py-2 text-right font-semibold text-slate-900">
                             Rs. {item.subtotal}
