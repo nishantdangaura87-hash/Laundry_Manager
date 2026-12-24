@@ -32,8 +32,20 @@ export default function AuthProvider({ children }) {
     setUser(null);
   }
 
+  const isOwner = user?.role === "owner";
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        register,
+        logout,
+        updateUser: setUser,
+        isOwner,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
