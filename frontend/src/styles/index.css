@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand-50: #eff4ff;
-  --color-brand-100: #dbe6fe;
-  --color-brand-200: #bfd3fe;
-  --color-brand-500: #3b6ff5;
-  --color-brand-600: #2454e8;
-  --color-brand-700: #1b41bd;
-  --color-brand-900: #162a6e;
+  --color-brand-50: #e8f2fa;
+  --color-brand-100: #d0e5f5;
+  --color-brand-200: #a6cde9;
+  --color-brand-500: #0077b6;
+  --color-brand-600: #00659c;
+  --color-brand-700: #00517d;
+  --color-brand-900: #003452;
 }
 
 html {
@@ -15,5 +15,6 @@ html {
 }
 
 body {
-  background-color: #f6f8fc;
+  background-color: #f7f9fc;
+  color: #111827;
 }
