@@ -1,0 +1,324 @@
+{
+  "info": {
+    "name": "Laundry Manager API (Sprint 5)",
+    "_postman_id": "laundry-manager-sprint5",
+    "description": "Complete Postman collection for Laundry Manager: Auth (with mandatory staff avatar upload), Profile & PDF Upload, Admin Users CRUD, Dashboard, Customers CRUD, Clothing Types CRUD (RBAC), Orders CRUD, and Collection Queue.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health & Info",
+      "item": [
+        {
+          "name": "GET /api/health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health"
+          }
+        },
+        {
+          "name": "GET /api/about",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/about"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "POST /api/auth/register (Owner - Avatar Optional)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "name", "value": "Shop Owner", "type": "text" },
+                { "key": "email", "value": "owner@laundrymanager.com", "type": "text" },
+                { "key": "role", "value": "owner", "type": "text" },
+                { "key": "password", "value": "<your-password>", "type": "text" },
+                { "key": "avatar", "type": "file", "src": "" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/auth/register (Staff - Avatar Mandatory)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "name", "value": "Bikash Shrestha", "type": "text" },
+                { "key": "email", "value": "bikash@laundrymanager.com", "type": "text" },
+                { "key": "role", "value": "staff", "type": "text" },
+                { "key": "password", "value": "<your-password>", "type": "text" },
+                { "key": "avatar", "type": "file", "src": "" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/auth/login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"owner@laundrymanager.com\",\n  \"password\": \"<your-password>\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /api/auth/me",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/me"
+          }
+        },
+        {
+          "name": "POST /api/auth/logout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Profile & File Uploads",
+      "item": [
+        {
+          "name": "PUT /api/profile/avatar",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/profile/avatar",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "avatar", "type": "file", "src": "" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/profile/avatar (Owner only)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/profile/avatar"
+          }
+        },
+        {
+          "name": "PUT /api/profile/document (PDF)",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/profile/document",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": "" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin Users CRUD (Owner Only)",
+      "item": [
+        {
+          "name": "GET /api/admin/users",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/users"
+          }
+        },
+        {
+          "name": "PATCH /api/admin/users/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/admin/users/2",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"staff\",\n  \"shift\": \"Evening\"\n}"
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/admin/users/:id",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/admin/users/2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "GET /api/dashboard",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/dashboard"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Customers CRUD",
+      "item": [
+        {
+          "name": "GET /api/customers",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/customers"
+          }
+        },
+        {
+          "name": "POST /api/customers",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/customers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Sita Adhikari\",\n  \"phone\": \"9841676543\",\n  \"address\": \"Lainchaur, Kathmandu\"\n}"
+            }
+          }
+        },
+        {
+          "name": "PUT /api/customers/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/customers/1",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Sita Adhikari\",\n  \"phone\": \"9841676543\",\n  \"address\": \"Thamel, Kathmandu\"\n}"
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/customers/:id",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/customers/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clothing Types CRUD (Owner RBAC)",
+      "item": [
+        {
+          "name": "GET /api/clothing-types",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/clothing-types"
+          }
+        },
+        {
+          "name": "POST /api/clothing-types (Owner Only)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/clothing-types",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type_name\": \"Winter Jacket\",\n  \"price_per_item\": 180\n}"
+            }
+          }
+        },
+        {
+          "name": "PUT /api/clothing-types/:id (Owner Only)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/clothing-types/1",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type_name\": \"Shirt\",\n  \"price_per_item\": 65\n}"
+            }
+          }
+        },
+        {
+          "name": "DELETE /api/clothing-types/:id (Owner Only)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/clothing-types/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Orders & Collection CRUD",
+      "item": [
+        {
+          "name": "GET /api/orders",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/orders?page=1&limit=5"
+          }
+        },
+        {
+          "name": "GET /api/orders/collection",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/orders/collection"
+          }
+        },
+        {
+          "name": "POST /api/orders",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Aayush Shrestha\",\n  \"phone\": \"9841234567\",\n  \"collection_date\": \"2026-12-25\",\n  \"rack_location\": \"Rack A-04\",\n  \"items\": [\n    { \"type_id\": 1, \"quantity\": 2, \"colour\": \"Light Blue\", \"notes\": \"Normal wash & iron\" }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/orders/:id/status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/orders/1/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Ready\"\n}"
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/orders/:id/collect",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/orders/1/collect"
+          }
+        },
+        {
+          "name": "DELETE /api/orders/:id",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/orders/1"
+          }
+        }
+      ]
+    }
+  ]
+}
