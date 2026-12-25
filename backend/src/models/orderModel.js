@@ -1,5 +1,10 @@
 import pool from "../config/db.js";
 import { AppError } from "../utils/AppError.js";
+import { normalizePhoneKey } from "../utils/validator.js";
+import { findCustomersByNormalizedPhone } from "./customerModel.js";
+
+const KATHMANDU_NOW_SQL = "(NOW() AT TIME ZONE 'Asia/Kathmandu')";
+const KATHMANDU_TODAY_SQL = "(NOW() AT TIME ZONE 'Asia/Kathmandu')::date";
 
 export async function createLaundryOrdersTable() {
   await pool.query(`
@@ -126,6 +131,7 @@ async function insertOrderItems(client, orderId, items, typeMap) {
 export async function createOrderWithItems({
   customer_id,
   customerPayload,
+  customer_conflict_action,
   created_by,
   order_date,
   collection_date,
@@ -148,13 +154,35 @@ export async function createOrderWithItems({
         throw new AppError("Customer not found", 404);
       }
     } else {
-      const phone = customerPayload.phone.trim();
-      const existingCust = await client.query(
-        "SELECT customer_id FROM customers WHERE phone = $1 LIMIT 1",
-        [phone],
+      const rawPhone = customerPayload.phone.trim();
+      const storedPhone = normalizePhoneKey(rawPhone) || rawPhone;
+      const matches = await findCustomersByNormalizedPhone(
+        rawPhone,
+        null,
+        client,
       );
-      if (existingCust.rowCount > 0) {
-        resolvedCustomerId = existingCust.rows[0].customer_id;
+      const enteredNameNorm = customerPayload.full_name.trim().toLowerCase();
+      const sameNameMatch = matches.find(
+        (m) => m.full_name.trim().toLowerCase() === enteredNameNorm,
+      );
+
+      if (sameNameMatch) {
+        resolvedCustomerId = sameNameMatch.customer_id;
+      } else if (matches.length > 0 && customer_conflict_action !== "create_new") {
+        if (customer_conflict_action === "use_existing") {
+          resolvedCustomerId = matches[0].customer_id;
+        } else {
+          throw new AppError(
+            `Phone ${matches[0].phone} already belongs to "${matches[0].full_name}". Confirm whether to use the existing customer or create a separate record.`,
+            409,
+            {
+              conflict: {
+                type: "PHONE_NAME_MISMATCH",
+                existingCustomer: matches[0],
+              },
+            },
+          );
+        }
       } else {
         const createdCust = await client.query(
           `INSERT INTO customers (full_name, phone, address)
@@ -162,7 +190,7 @@ export async function createOrderWithItems({
            RETURNING customer_id`,
           [
             customerPayload.full_name.trim(),
-            phone,
+            storedPhone,
             (customerPayload.address ?? "").trim(),
           ],
         );
@@ -224,12 +252,13 @@ const ORDER_SELECT_BASE = `
     o.rack_location,
     o.total_amount,
     o.collected_at,
+    TO_CHAR(o.collected_at, 'YYYY-MM-DD') AS actual_collection_date,
     o.created_at,
     o.updated_at,
-    (o.status <> 'Collected' AND o.collection_date < CURRENT_DATE) AS is_overdue,
+    (o.status <> 'Collected' AND o.collection_date < ${KATHMANDU_TODAY_SQL}) AS is_overdue,
     CASE
-      WHEN o.status <> 'Collected' AND o.collection_date < CURRENT_DATE
-      THEN (CURRENT_DATE - o.collection_date)
+      WHEN o.status <> 'Collected' AND o.collection_date < ${KATHMANDU_TODAY_SQL}
+      THEN (${KATHMANDU_TODAY_SQL} - o.collection_date)
       ELSE 0
     END AS days_overdue,
     COUNT(oi.item_id)::INT AS item_count,
@@ -269,7 +298,9 @@ export async function findOrders({
   }
 
   if (overdue) {
-    conditions.push(`(o.status <> 'Collected' AND o.collection_date < CURRENT_DATE)`);
+    conditions.push(
+      `(o.status <> 'Collected' AND o.collection_date < ${KATHMANDU_TODAY_SQL})`,
+    );
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
@@ -317,7 +348,7 @@ export async function findCollectionOrders({ overdue = false, search = "" }) {
   const params = [];
 
   if (overdue) {
-    conditions.push(`o.collection_date < CURRENT_DATE`);
+    conditions.push(`o.collection_date < ${KATHMANDU_TODAY_SQL}`);
   }
 
   if (search.trim()) {
@@ -343,7 +374,7 @@ export async function findCollectionOrders({ overdue = false, search = "" }) {
     pool.query(`
       SELECT
         COUNT(*) FILTER (WHERE status = 'Ready')::INT AS all_ready_count,
-        COUNT(*) FILTER (WHERE status = 'Ready' AND collection_date < CURRENT_DATE)::INT AS overdue_ready_count
+        COUNT(*) FILTER (WHERE status = 'Ready' AND collection_date < ${KATHMANDU_TODAY_SQL})::INT AS overdue_ready_count
       FROM laundry_orders
     `),
   ]);
@@ -409,7 +440,10 @@ export async function updateOrderStatus(idOrCode, status) {
   await pool.query(
     `UPDATE laundry_orders
      SET status = $1::VARCHAR,
-         collected_at = CASE WHEN $1::VARCHAR = 'Collected' THEN NOW() ELSE NULL END,
+         collected_at = CASE
+           WHEN $1::VARCHAR = 'Collected' THEN COALESCE(collected_at, ${KATHMANDU_NOW_SQL})
+           ELSE NULL
+         END,
          updated_at = NOW()
      WHERE order_id = $2`,
     [status, existing.order_id],
@@ -474,7 +508,7 @@ export async function updateOrder(idOrCode, { collection_date, rack_location, st
            status = $3::VARCHAR,
            total_amount = $4,
            collected_at = CASE
-             WHEN $3::VARCHAR = 'Collected' THEN COALESCE(collected_at, NOW())
+             WHEN $3::VARCHAR = 'Collected' THEN COALESCE(collected_at, ${KATHMANDU_NOW_SQL})
              ELSE NULL
            END,
            updated_at = NOW()
@@ -514,8 +548,10 @@ export async function getDashboardSummary() {
         COUNT(*) FILTER (WHERE status = 'Washing')::INT AS washing,
         COUNT(*) FILTER (WHERE status = 'Ready')::INT AS ready,
         COUNT(*) FILTER (WHERE status = 'Collected')::INT AS collected,
-        COUNT(*) FILTER (WHERE status <> 'Collected' AND collection_date < CURRENT_DATE)::INT AS overdue,
-        COUNT(*) FILTER (WHERE status <> 'Collected' AND collection_date = CURRENT_DATE)::INT AS due_today,
+        COUNT(*) FILTER (WHERE status <> 'Collected' AND collection_date < ${KATHMANDU_TODAY_SQL})::INT AS overdue,
+        COUNT(*) FILTER (WHERE status <> 'Collected' AND collection_date = ${KATHMANDU_TODAY_SQL})::INT AS due_today,
+        COUNT(*) FILTER (WHERE status = 'Collected' AND collected_at IS NOT NULL AND collected_at::date = ${KATHMANDU_TODAY_SQL})::INT AS collected_today_count,
+        COALESCE(SUM(total_amount) FILTER (WHERE status = 'Collected' AND collected_at IS NOT NULL AND collected_at::date = ${KATHMANDU_TODAY_SQL}), 0)::NUMERIC(10, 2) AS collected_today_revenue,
         COALESCE(SUM(total_amount), 0)::NUMERIC(10, 2) AS total_revenue,
         COALESCE(SUM(total_amount) FILTER (WHERE status = 'Collected'), 0)::NUMERIC(10, 2) AS collected_revenue
       FROM laundry_orders
@@ -525,7 +561,7 @@ export async function getDashboardSummary() {
       WHERE o.status <> 'Collected'
       GROUP BY o.order_id, c.customer_id
       ORDER BY
-        (o.collection_date < CURRENT_DATE) DESC,
+        (o.collection_date < ${KATHMANDU_TODAY_SQL}) DESC,
         o.collection_date ASC,
         o.order_id DESC
       LIMIT 5
@@ -542,6 +578,8 @@ export async function getDashboardSummary() {
       collected: rawSummary.collected,
       overdue: rawSummary.overdue,
       dueToday: rawSummary.due_today,
+      collectedTodayCount: rawSummary.collected_today_count,
+      collectedTodayRevenue: Number(rawSummary.collected_today_revenue),
       totalRevenue: Number(rawSummary.total_revenue),
       collectedRevenue: Number(rawSummary.collected_revenue),
     },

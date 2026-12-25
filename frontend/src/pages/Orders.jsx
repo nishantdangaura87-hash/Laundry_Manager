@@ -1,22 +1,18 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Button from "../components/ui/Button";
 import Alert from "../components/ui/Alert";
+import { OverdueFlag } from "../components/ui/StatusBadge";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
 import OrderDetailModal from "../components/orders/OrderDetailModal";
 import { deleteOrder, getOrders, updateOrderStatus } from "../api/orders";
+import { useAuth } from "../hooks/useAuth";
+import { formatCalendarDate, getDaysOverdue } from "../utils/dates";
 
 const STATUSES = ["Received", "Washing", "Ready", "Collected"];
 
-function formatDate(dateVal) {
-  if (!dateVal) return "—";
-  return new Date(dateVal).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-}
-
 export default function Orders() {
+  const { isOwner } = useAuth();
   const [orders, setOrders] = useState([]);
   const [pagination, setPagination] = useState({
     total: 0,
@@ -26,18 +22,50 @@ export default function Orders() {
   });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [dateFilter, setDateFilter] = useState("");
+  const [overdueOnly, setOverdueOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [updatingId, setUpdatingId] = useState(null);
-  const [deletingId, setDeletingId] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [busyId, setBusyId] = useState(null);
   const [selectedOrderId, setSelectedOrderId] = useState(null);
+
+  const [pendingStatusChange, setPendingStatusChange] = useState(null);
+  const [pendingDeleteOrder, setPendingDeleteOrder] = useState(null);
+
+  const fetchOrders = useCallback(
+    async (targetPage = page) => {
+      try {
+        const data = await getOrders({
+          search,
+          status: statusFilter,
+          date: dateFilter,
+          overdue: overdueOnly,
+          page: targetPage,
+          limit: 5,
+        });
+        setOrders(data.orders ?? []);
+        setPagination(
+          data.pagination ?? { total: 0, page: 1, limit: 5, totalPages: 1 },
+        );
+        setError("");
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [search, statusFilter, dateFilter, overdueOnly, page],
+  );
 
   useEffect(() => {
     let active = true;
     getOrders({
       search,
       status: statusFilter,
+      date: dateFilter,
+      overdue: overdueOnly,
       page,
       limit: 5,
     })
@@ -59,41 +87,68 @@ export default function Orders() {
     return () => {
       active = false;
     };
-  }, [search, statusFilter, page]);
+  }, [search, statusFilter, dateFilter, overdueOnly, page]);
 
-  async function handleStatusChange(orderId, nextStatus) {
-    setUpdatingId(orderId);
+  async function confirmStatusChange() {
+    if (!pendingStatusChange) return;
+    const { order, nextStatus } = pendingStatusChange;
+    setBusyId(order.order_id);
     setError("");
+    setNotice("");
     try {
-      await updateOrderStatus(orderId, nextStatus);
+      const res = await updateOrderStatus(order.order_id, nextStatus);
       setOrders((prev) =>
-        prev.map((o) =>
-          o.order_id === orderId ? { ...o, status: nextStatus } : o,
-        ),
+        prev.map((o) => (o.order_id === order.order_id ? res.order : o)),
       );
+      setNotice(
+        order.status === "Collected" && nextStatus !== "Collected"
+          ? `Order ${order.order_code} moved to ${nextStatus} and actual collection date cleared.`
+          : `Order ${order.order_code} status updated to ${nextStatus}.`,
+      );
+      setPendingStatusChange(null);
     } catch (err) {
       setError(err.message);
     } finally {
-      setUpdatingId(null);
+      setBusyId(null);
     }
   }
 
-  async function handleDelete(orderId) {
-    setDeletingId(orderId);
+  async function confirmDeleteOrder() {
+    if (!pendingDeleteOrder) return;
+    const order = pendingDeleteOrder;
+    setBusyId(order.order_id);
     setError("");
+    setNotice("");
     try {
-      await deleteOrder(orderId);
-      setOrders((prev) => prev.filter((o) => o.order_id !== orderId));
-      setPagination((prev) => ({
-        ...prev,
-        total: Math.max(0, prev.total - 1),
-      }));
+      await deleteOrder(order.order_id);
+      const nextPage = orders.length === 1 && page > 1 ? page - 1 : page;
+      setPendingDeleteOrder(null);
+      setNotice(`Order ${order.order_code} deleted.`);
+      if (nextPage !== page) {
+        setPage(nextPage);
+      } else {
+        await fetchOrders(nextPage);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
-      setDeletingId(null);
+      setBusyId(null);
     }
   }
+
+  function clearFilters() {
+    setSearch("");
+    setStatusFilter("All");
+    setDateFilter("");
+    setOverdueOnly(false);
+    setPage(1);
+  }
+
+  const hasActiveFilters =
+    Boolean(search.trim()) ||
+    statusFilter !== "All" ||
+    Boolean(dateFilter) ||
+    overdueOnly;
 
   const startIdx =
     pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1;
@@ -101,7 +156,7 @@ export default function Orders() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
             Orders
@@ -116,9 +171,10 @@ export default function Orders() {
       </div>
 
       <Alert>{error}</Alert>
+      <Alert type="success">{notice}</Alert>
 
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-xs">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="rounded-xl border border-slate-200 bg-white">
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between">
           <input
             type="search"
             value={search}
@@ -126,25 +182,83 @@ export default function Orders() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Search by Order ID or Customer Name..."
-            className="min-h-10 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm outline-none focus:border-brand-600 focus:bg-white sm:max-w-sm"
+            placeholder="Search Order ID, Customer, or Phone..."
+            className="min-h-10 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm outline-none focus:border-brand-600 focus:bg-white lg:max-w-xs"
           />
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-            aria-label="Filter by status"
-            className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-brand-600"
-          >
-            <option value="All">All Statuses</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Filter by status"
+              className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-brand-600"
+            >
+              <option value="All">All Statuses</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <label
+                htmlFor="orders-collection-date"
+                className="text-xs font-medium text-slate-600"
+              >
+                Collection date
+              </label>
+              <input
+                id="orders-collection-date"
+                type="date"
+                value={dateFilter}
+                onChange={(e) => {
+                  setDateFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-brand-600"
+              />
+              {dateFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDateFilter("");
+                    setPage(1);
+                  }}
+                  aria-label="Clear collection date filter"
+                  className="min-h-10 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  Clear date
+                </button>
+              )}
+            </div>
+
+            <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={overdueOnly}
+                onChange={(e) => {
+                  setOverdueOnly(e.target.checked);
+                  setPage(1);
+                }}
+                className="h-4 w-4 rounded border-slate-300 accent-brand-600"
+              />
+              <span>Overdue only</span>
+            </label>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Clear
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -156,7 +270,7 @@ export default function Orders() {
                 <th className="px-5 py-3">Phone</th>
                 <th className="px-5 py-3">Status</th>
                 <th className="px-5 py-3">Collection Date</th>
-                <th className="px-5 py-3 text-right">Total Price (Rs.)</th>
+                <th className="px-5 py-3 text-right">Total Price</th>
                 <th className="px-5 py-3 text-right">Action</th>
               </tr>
             </thead>
@@ -182,61 +296,80 @@ export default function Orders() {
                 </tr>
               )}
               {!loading &&
-                orders.map((order) => (
-                  <tr key={order.order_id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3.5 font-semibold text-brand-700">
-                      {order.order_code}
-                    </td>
-                    <td className="px-5 py-3.5 font-medium text-slate-900">
-                      {order.customer_name}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-600">
-                      {order.customer_phone}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <select
-                        value={order.status}
-                        disabled={updatingId === order.order_id}
-                        onChange={(e) =>
-                          handleStatusChange(order.order_id, e.target.value)
-                        }
-                        aria-label={`Status for ${order.order_code}`}
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800 outline-none focus:border-brand-600"
-                      >
-                        {STATUSES.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-700">
-                      {formatDate(order.collection_date)}
-                    </td>
-                    <td className="px-5 py-3.5 text-right font-semibold text-slate-900">
-                      Rs. {order.total_amount}
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedOrderId(order.order_id)}
-                          className="text-sm font-semibold text-brand-700 hover:underline"
-                        >
-                          View
-                        </button>
-                        <button
-                          type="button"
-                          disabled={deletingId === order.order_id}
-                          onClick={() => handleDelete(order.order_id)}
-                          className="text-sm font-semibold text-red-600 hover:underline disabled:opacity-40"
-                        >
-                          {deletingId === order.order_id ? "..." : "Delete"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                orders.map((order) => {
+                  const daysOverdue = getDaysOverdue(order);
+                  return (
+                    <tr key={order.order_id} className="hover:bg-slate-50">
+                      <td className="whitespace-nowrap px-5 py-3.5 font-semibold text-brand-700">
+                        {order.order_code}
+                      </td>
+                      <td className="px-5 py-3.5 font-medium text-slate-900">
+                        {order.customer_name}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5 text-slate-600">
+                        {order.customer_phone}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            value={order.status}
+                            disabled={busyId === order.order_id}
+                            onChange={(e) => {
+                              const nextStatus = e.target.value;
+                              if (nextStatus !== order.status) {
+                                setPendingStatusChange({ order, nextStatus });
+                              }
+                            }}
+                            aria-label={`Change status for ${order.order_code}`}
+                            className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 outline-none focus:border-brand-600"
+                          >
+                            {STATUSES.map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
+                          <OverdueFlag daysOverdue={daysOverdue} />
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5 text-slate-700">
+                        <p>{formatCalendarDate(order.collection_date)}</p>
+                        {order.status === "Collected" && (
+                          <p className="text-xs text-slate-500">
+                            Actual:{" "}
+                            {order.actual_collection_date
+                              ? formatCalendarDate(order.actual_collection_date)
+                              : "Not recorded"}
+                          </p>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold text-slate-900">
+                        Rs. {order.total_amount}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                        <div className="inline-flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrderId(order.order_id)}
+                            className="text-sm font-semibold text-brand-700 hover:underline"
+                          >
+                            View
+                          </button>
+                          {isOwner && (
+                            <button
+                              type="button"
+                              disabled={busyId === order.order_id}
+                              onClick={() => setPendingDeleteOrder(order)}
+                              className="text-sm font-semibold text-red-600 hover:underline disabled:opacity-40"
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
             </tbody>
           </table>
         </div>
@@ -277,6 +410,38 @@ export default function Orders() {
           onClose={() => setSelectedOrderId(null)}
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingStatusChange)}
+        title="Confirm Status Change"
+        message={
+          pendingStatusChange
+            ? pendingStatusChange.order.status === "Collected" &&
+              pendingStatusChange.nextStatus !== "Collected"
+              ? `Order ${pendingStatusChange.order.order_code} is currently Collected. Moving it back to ${pendingStatusChange.nextStatus} will clear its recorded actual collection date. Continue?`
+              : `Change order ${pendingStatusChange.order.order_code} status from ${pendingStatusChange.order.status} to ${pendingStatusChange.nextStatus}?`
+            : ""
+        }
+        confirmLabel="Update Status"
+        busy={Boolean(pendingStatusChange && busyId === pendingStatusChange.order.order_id)}
+        onConfirm={confirmStatusChange}
+        onCancel={() => setPendingStatusChange(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingDeleteOrder)}
+        title="Delete Order"
+        message={
+          pendingDeleteOrder
+            ? `Are you sure you want to permanently delete order ${pendingDeleteOrder.order_code} for ${pendingDeleteOrder.customer_name}?`
+            : ""
+        }
+        confirmLabel="Delete Order"
+        confirmVariant="danger"
+        busy={Boolean(pendingDeleteOrder && busyId === pendingDeleteOrder.order_id)}
+        onConfirm={confirmDeleteOrder}
+        onCancel={() => setPendingDeleteOrder(null)}
+      />
     </div>
   );
 }

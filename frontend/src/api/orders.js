@@ -4,10 +4,19 @@ export function getDashboard() {
   return api("/dashboard");
 }
 
-export function getOrders({ search = "", status = "", page = 1, limit = 5 } = {}) {
+export function getOrders({
+  search = "",
+  status = "",
+  date = "",
+  overdue = false,
+  page = 1,
+  limit = 5,
+} = {}) {
   const params = new URLSearchParams();
   if (search.trim()) params.set("search", search.trim());
   if (status && status !== "All") params.set("status", status);
+  if (date) params.set("date", date);
+  if (overdue) params.set("overdue", "true");
   params.set("page", String(page));
   params.set("limit", String(limit));
   return api(`/orders?${params.toString()}`);

@@ -45,7 +45,7 @@
                 { "key": "name", "value": "Shop Owner", "type": "text" },
                 { "key": "email", "value": "owner@laundrymanager.com", "type": "text" },
                 { "key": "role", "value": "owner", "type": "text" },
-                { "key": "password", "value": "password123", "type": "text" },
+                { "key": "password", "value": "<your-password>", "type": "text" },
                 { "key": "avatar", "type": "file", "src": "" }
               ]
             }
@@ -62,7 +62,7 @@
                 { "key": "name", "value": "Bikash Shrestha", "type": "text" },
                 { "key": "email", "value": "bikash@laundrymanager.com", "type": "text" },
                 { "key": "role", "value": "staff", "type": "text" },
-                { "key": "password", "value": "password123", "type": "text" },
+                { "key": "password", "value": "<your-password>", "type": "text" },
                 { "key": "avatar", "type": "file", "src": "" }
               ]
             }
@@ -76,7 +76,7 @@
             "url": "{{baseUrl}}/api/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"owner@laundrymanager.com\",\n  \"password\": \"password123\"\n}"
+              "raw": "{\n  \"email\": \"owner@laundrymanager.com\",\n  \"password\": \"<your-password>\"\n}"
             }
           }
         },
