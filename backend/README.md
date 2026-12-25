@@ -29,15 +29,21 @@ Node.js + Express 5 + PostgreSQL backend for **Laundry Manager: Laundry Order an
    npm run seed
    ```
 
-   Seeded accounts:
-   - **Shop Owner**: `owner@laundrymanager.com` / `password123`
-   - **Shop Staff**: `bikash@laundrymanager.com` / `password123`
+   Seeded demo accounts use the password configured in `src/scripts/seed.js`:
+   - **Shop Owner**: `owner@laundrymanager.com`
+   - **Shop Staff**: `bikash@laundrymanager.com`
 
 4. Start the server:
 
    ```bash
    npm run dev
    ```
+
+## Running Tests
+
+- Unit tests (no database required): `npm test`
+- Database integration tests (requires `laundry_manager_test`; refuses `laundry_manager_db`): `npm run test:db`
+- All backend tests: `npm run test:all`
 
 ## Database Schema (ERD)
 
@@ -87,4 +93,4 @@ Node.js + Express 5 + PostgreSQL backend for **Laundry Manager: Laundry Order an
 - `PATCH /api/orders/:id/status` — Update order status (`Received`, `Washing`, `Ready`, `Collected`) (Protected)
 - `PATCH /api/orders/:id/collection-date` — Update collection date (Protected)
 - `PATCH /api/orders/:id/collect` — Mark order as `Collected` (Protected)
-- `DELETE /api/orders/:id` — Delete order (Protected)
+- `DELETE /api/orders/:id` — Delete order (Owner only)
